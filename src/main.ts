@@ -52,12 +52,15 @@ const vertexShader = `
 
 const fragmentShader = `
   precision mediump float;
+  uniform vec3 uColor;
   void main() {
-    float distanceToCenter = length(gl_PointCoord - vec2(0.5));
-    if (distanceToCenter > 0.5) {
-      discard;
-    }
-    gl_FragColor = vec4(1.0, 1.0, 1.0, 1.0);
+    // gl_PointCoord は (0,0)〜(1,1) の点内座標
+    float dist = length(gl_PointCoord - vec2(0.5));
+    // 中心からの距離でアルファを滑らかに落とす（0.0 at center -> 0.5 at edge）
+    float alpha = 1.0 - smoothstep(0.0, 0.15, dist);
+    // 少しパワーを掛けて内側を強調（必要に応じて調整）
+    alpha = pow(alpha, 2.0);
+    gl_FragColor = vec4(uColor, alpha);
   }
 `;
 
@@ -68,9 +71,9 @@ if (!particles) {
     material: new THREE.ShaderMaterial({
       vertexShader: vertexShader,
       fragmentShader: fragmentShader,
-      // three.js の一般的な uniforms 形式: { name: { value: ... } }
       uniforms: {
-        uSize: { value: 0.25 },
+        uSize: { value: 20.0 },
+        uColor: { value: new THREE.Color(0xffffff) },
         uResolution: {
           value: new THREE.Vector2(
             window.innerWidth * (window.devicePixelRatio || 1),
@@ -103,13 +106,19 @@ if (!particles) {
   particles.geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
 }
 
+let millisecond = 0;
+
 // レンダリングループにパーティクルの更新を追加
 function animate() {
   requestAnimationFrame(animate);
 
+  millisecond += Math.log(1.1) / 50;
+
   // パーティクルの更新処理（例: 回転）
   if (particles && particles.points) {
-    particles.points.rotation.y += 0.001;
+    particles.points.rotation.y += Math.sin(millisecond * 0.001) * Math.cos(millisecond * 0.001);
+    particles.points.rotation.x += Math.sin(millisecond * 0.001 + Math.PI / 2) * Math.cos(millisecond * 0.001 + Math.PI / 2);
+    particles.points.rotation.z += Math.sin(millisecond * 0.001 + Math.PI) * Math.cos(millisecond * 0.001 + Math.PI);
   }
 
   renderer.render(scene, camera);
